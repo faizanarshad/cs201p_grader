@@ -1,0 +1,5 @@
+# Student data and grading results: never commit
+submissions/
+grading_output/
+*.exe
+__pycache__/
