@@ -46,6 +46,7 @@ COMPILE_TIMEOUT = 60
 COMMENT_GENERIC_ID = "Student own id is not mentioned/ not used in computation."
 COMMENT_COMPILE = "Compile time errors."
 COMMENT_FORMAT = "Invalid format"
+COMMENT_WRONG_FILE = "Wrong file submitted (not related to this assignment)."
 
 ARCHIVE_EXTS = {".zip", ".rar", ".7z"}
 
@@ -133,6 +134,18 @@ def neutralise_waits(src):
     src = re.sub(r"\b_?getche?\s*\(\s*\)", "0", src)
     src = re.sub(r'\bsystem\s*\(\s*"\s*pause\s*"\s*\)', "0", src, flags=re.I)
     return src
+
+
+def is_relevant(src):
+    """True if the code looks like the Water Refill Depot assignment.
+
+    Relevant code mentions the topic (water, litre/liter, depot, refill, container)
+    or uses both rates 70 and 180. Anything else is a file from another assignment.
+    """
+    if re.search(r"water|lit(?:re|er)|depot|refill|container", src, re.I):
+        return True
+    nums = set(re.findall(r"(?<![\w.])\d+(?![\w.])", strip_comments_and_strings(src)))
+    return "70" in nums and "180" in nums
 
 
 def fingerprint(src):
@@ -384,6 +397,15 @@ def grade_one(path, rel, ctx):
             shown = src
         detail = r["_detail"] = {"source": shown, "source_name": os.path.basename(src_path),
                                  "compiler": "", "output": None, "expected": None}
+
+        if not is_relevant(src):
+            detail["skipped"] = "wrong file"
+            r["marks"] = 0
+            r["comments"] = COMMENT_WRONG_FILE
+            r["breakdown"] = "Wrong file"
+            r["needs_review"] = "YES"
+            r["review_reasons"] = "; ".join(reasons + ["wrong file: code is not for this assignment (confirm)"])
+            return r
 
         code = strip_comments_and_strings(src)
         notes = []

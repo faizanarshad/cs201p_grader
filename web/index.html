@@ -351,6 +351,7 @@ button.view { background: color-mix(in srgb, var(--violet) 12%, var(--surface-1)
           <option value="edited">✎ Edited by you</option>
           <option value="compile">⛔ Compile errors</option>
           <option value="format">📄 Invalid format</option>
+          <option value="wrong">🚫 Wrong file</option>
           <option value="copy">👥 Possible copy</option>
           <option value="full">🏆 Full marks</option>
           <option value="zero">0 Zero marks</option>
@@ -401,7 +402,7 @@ button.view { background: color-mix(in srgb, var(--violet) 12%, var(--surface-1)
     <div class="editor">
       <div><label class="sub" for="dMarks">Marks / 20</label><br><input type="number" id="dMarks" min="0" max="20" step="0.5"></div>
       <div><label class="sub" for="dComments">Comments</label><textarea id="dComments"></textarea><div class="auto" id="dAuto"></div></div>
-      <div class="acts"><span class="sub">&nbsp;</span><button class="green" id="dSave">✓ Save</button><button id="dReset">↺ Reset to auto</button></div>
+      <div class="acts"><span class="sub">&nbsp;</span><button class="green" id="dSave">✓ Save</button><button id="dWrong" title="Give 0 marks with the wrong-file comment">🚫 Wrong file → 0</button><button id="dReset">↺ Reset to auto</button></div>
     </div>
     <div class="facts" id="dFacts"></div>
     <div class="tabs" id="dTabs"></div>
@@ -699,6 +700,7 @@ function filtered() {
     if (f === "edited" && !r.edited) return false;
     if (f === "compile" && !(+r.compile_errors > 0)) return false;
     if (f === "format" && r.auto_comments !== "Invalid format") return false;
+    if (f === "wrong" && !isWrong(r)) return false;
     if (f === "copy" && !/possible copy/.test(r.review_reasons)) return false;
     if (f === "full" && m !== TOTAL) return false;
     if (f === "zero" && m !== 0) return false;
@@ -722,8 +724,11 @@ function filterLabel() {
 }
 
 /* ---------------- Table ---------------- */
+const WRONG_COMMENT = "Wrong file submitted (not related to this assignment).";
+const isWrong = r => r.comments === WRONG_COMMENT || (r.breakdown === "Wrong file" && !r.edited);
 function badges(r) {
   let b = "";
+  if (isWrong(r)) b += `<span class="badge" style="--c:var(--critical)">🚫 Wrong file</span>`;
   if (+r.compile_errors > 0) b += `<span class="badge" style="--c:var(--critical)">⛔ ${r.compile_errors} compile error${r.compile_errors > 1 ? "s" : ""}</span>`;
   if (r.auto_comments === "Invalid format") b += `<span class="badge" style="--c:var(--critical)">📄 Invalid format</span>`;
   if (/possible copy/.test(r.review_reasons)) b += `<span class="badge" style="--c:var(--magenta)">👥 Possible copy</span>`;
@@ -890,7 +895,9 @@ function renderTabs() {
                (e ? `<tr class="emsg"><td class="ln"></td><td>⛔ ${e.map(esc).join("<br>⛔ ")}</td></tr>` : "");
       }).join("")}</table></div>`;
   } else if (currentTab === "output") {
-    if (d.output == null) {
+    if (d.skipped) {
+      pane.innerHTML = `<div class="okbox" style="--good:var(--critical)">🚫 Not run: this code is for a different assignment, so it was given 0 marks. Check the Source code tab to confirm.</div>`;
+    } else if (d.output == null) {
       pane.innerHTML = `<div class="okbox" style="--good:var(--critical)">⛔ The program did not compile, so there is no output. See the Compiler tab.</div>`;
     } else {
       pane.innerHTML = `<pre class="term mono"><span class="bar">C:\\&gt; ${esc(d.source_name || "main")}.exe</span>${markHits(d.output, d.expected)}${d.output ? "" : "(the program printed nothing)"}</pre>
@@ -935,7 +942,7 @@ function markHits(out, e) {
 
 function checkTable(d, r) {
   const e = d.expected;
-  if (!e) return `<div class="okbox" style="--good:var(--critical)">No comparison available: ${d.output == null ? "the program did not compile" : "nothing to compare"}.</div>`;
+  if (!e) return `<div class="okbox" style="--good:var(--critical)">No comparison available: ${d.skipped ? "wrong file (different assignment)" : d.output == null ? "the program did not compile" : "nothing to compare"}.</div>`;
   const text = (d.output || "").replace(/\d{9}/g, " ").replace(/(\d),(\d{3}\b)/g, "$1$2");
   const pool = new Map();
   (text.match(/\d+(?:\.\d+)?/g) || []).forEach(n => { const k = Math.round(parseFloat(n) * 100) / 100; pool.set(k, (pool.get(k) || 0) + 1); });
@@ -983,6 +990,7 @@ $("dSave").onclick = () => {
   saveFromDrawer({ file: current.file, marks: v, comments: $("dComments").value });
 };
 $("dReset").onclick = () => saveFromDrawer({ file: current.file, reset: true });
+$("dWrong").onclick = () => saveFromDrawer({ file: current.file, marks: 0, comments: WRONG_COMMENT });
 
 /* ---------------- Start ---------------- */
 (async () => {

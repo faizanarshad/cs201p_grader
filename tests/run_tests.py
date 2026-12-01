@@ -42,6 +42,7 @@ CASES.append(("BC230456789.cpp", waits, 20))
 wrong = with_id(SOLUTION, "BC230400123").replace("if (qty >= DISCOUNT_MIN_QTY)", "if (qty >= 0)")
 CASES.append(("folder/BC230400123_assignment1.cpp", wrong, 14))
 CASES.append(("BC230466666.zip", with_id(SOLUTION, "BC230466666"), 20))
+CASES.append(("BC230488888.cpp", open(os.path.join(HERE, "wrong_assignment.cpp"), encoding="utf-8").read(), 0))
 CASES.append(("BC230477777.cpp", with_id(SOLUTION, "BC230477777")
               .replace('status = "HIGH SALES"', 'status = "LOW SALES"'), 18))
 
