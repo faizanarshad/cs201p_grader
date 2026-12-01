@@ -14,7 +14,7 @@ Requirements: Windows, Python 3.8+ and Dev-C++ (its bundled TDM-GCC 4.9.2 compil
    - **Summary tiles:** submissions, average, median, highest/lowest, compile errors, needs review, possible copies, edited by you
    - **Marks-wise statistics:** colour-coded bands (below 10, 10–14.5, 15–19.5, full marks), a chart of students at each mark, and a marks table with count, % and how many scored at or above each mark
    - **Rubric section averages:** how students did on each part of the rubric, plus the most common problems
-   - **Results table:** student ID, marks and comments. Click any marks or comment cell to change it; changes save straight away and the original auto mark stays visible.
+   - **Results table:** student ID, marks and comments. Change any mark or comment, then click **💾 Save** on that row (or press **Enter** in the marks box). Unsaved rows are highlighted and marked "● not saved". **💾 Save all changes** in the toolbar saves every unsaved row at once. The original auto mark stays visible next to your edit, and the page warns you before you leave or download with unsaved changes.
    - **👁 Code & output** on each row opens the submission:
      - **Source code** with line numbers and syntax colours; lines with compile errors are highlighted in red with the error message underneath
      - **Program output** in a console view; numbers that match the expected answers are highlighted

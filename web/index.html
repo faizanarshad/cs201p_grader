@@ -213,6 +213,12 @@ input.bad { border-color: var(--critical) !important; }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
 .saved { font-size: 12px; color: var(--ok-text); min-width: 60px; font-weight: 600; }
 .empty { padding: 30px; text-align: center; color: var(--text-secondary); }
+table.res tbody tr.dirty td { background: color-mix(in srgb, var(--warning) 14%, transparent); }
+table.res .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+button.save { background: var(--good); border-color: var(--good); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+button.save:disabled { background: var(--surface-2); border-color: var(--border); color: var(--text-secondary); opacity: 1; }
+button.saveall { background: var(--warning); border-color: var(--warning); color: #191919; font-weight: 700; }
+.unsaved { font-size: 11px; color: var(--warn-text); font-weight: 600; display: block; margin-top: 3px; }
 button.view { background: color-mix(in srgb, var(--violet) 12%, var(--surface-1)); border-color: color-mix(in srgb, var(--violet) 40%, var(--border)); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* Drawer */
@@ -359,6 +365,7 @@ button.view { background: color-mix(in srgb, var(--violet) 12%, var(--surface-1)
         <span class="sub" id="activeFilter"></span>
         <span class="saved" id="saved" aria-live="polite"></span>
         <span class="spacer"></span>
+        <button class="saveall hidden" id="saveAllBtn">💾 Save all changes</button>
         <button class="green" id="exportBtn">⬇ Download CSV (ID, Marks, Comments)</button>
         <button id="exportFullBtn" title="Includes auto marks, review flags and breakdown">Full CSV</button>
       </div>
@@ -525,6 +532,10 @@ async function loadRuns() {
 }
 $("runs").onchange = () => {
   if (!$("runs").value) return;
+  if (pending.size && !confirm(`You have ${pending.size} unsaved change(s). Switch run and discard them?`)) {
+    $("runs").value = jobId;
+    return;
+  }
   jobId = $("runs").value;
   lsSet("cs201p_job", jobId);
   poll();
@@ -533,6 +544,8 @@ $("runs").onchange = () => {
 /* ---------------- Stats ---------------- */
 async function loadResults() {
   rows = await api(`/api/jobs/${jobId}/results`);
+  pending.clear();
+  refreshSaveAll();
   page = 0;
   $("resultsArea").classList.remove("hidden");
   renderStats();
@@ -744,15 +757,21 @@ function renderTable() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   page = Math.min(page, pages - 1);
   const slice = list.slice(page * PAGE, page * PAGE + PAGE);
-  $("tbody").innerHTML = slice.length ? slice.map(r => `
-    <tr data-file="${esc(r.file)}">
+  $("tbody").innerHTML = slice.length ? slice.map(r => {
+    const p = pending.get(r.file) || {};
+    const marks = p.marks ?? r.marks, comments = p.comments ?? r.comments, dirty = pending.has(r.file);
+    return `
+    <tr data-file="${esc(r.file)}" class="${dirty ? "dirty" : ""}">
       <td class="id"><b>${esc(r.student_id || "(no ID)")}</b><span class="file" title="${esc(r.file)}">${esc(r.file)}</span></td>
-      <td><input type="number" min="0" max="${TOTAL}" step="0.5" value="${esc(r.marks)}" style="--c:${bandOf(r.marks).c}" aria-label="Marks for ${esc(r.student_id)}">
-          ${r.edited ? `<span class="auto">auto: ${esc(r.auto_marks)}</span>` : ""}</td>
-      <td><textarea aria-label="Comments for ${esc(r.student_id)}">${esc(r.comments)}</textarea></td>
+      <td><input type="number" min="0" max="${TOTAL}" step="0.5" value="${esc(marks)}" style="--c:${bandOf(marks).c}" aria-label="Marks for ${esc(r.student_id)}">
+          ${r.edited ? `<span class="auto">auto: ${esc(r.auto_marks)}</span>` : ""}${dirty ? `<span class="unsaved">● not saved</span>` : ""}</td>
+      <td><textarea aria-label="Comments for ${esc(r.student_id)}">${esc(comments)}</textarea></td>
       <td class="st">${badges(r)}</td>
-      <td><button class="view" data-act="details">👁 Code &amp; output</button></td>
-    </tr>`).join("") : `<tr><td colspan="5" class="empty">No submissions match.</td></tr>`;
+      <td><div class="acts">
+        <button class="save" data-act="save" ${dirty ? "" : "disabled"}>💾 Save</button>
+        <button class="view" data-act="details">👁 Code &amp; output</button></div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="5" class="empty">No submissions match.</td></tr>`;
   const from = list.length ? page * PAGE + 1 : 0;
   $("pageInfo").textContent = `${from}–${Math.min(list.length, (page + 1) * PAGE)} of ${list.length.toLocaleString()}`;
   $("activeFilter").innerHTML = filterLabel();
@@ -763,23 +782,89 @@ function renderTable() {
     th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""));
 }
 
-$("tbody").addEventListener("change", async e => {
+/* Edits are kept here until Save is clicked: file -> { marks?, comments? } */
+const pending = new Map();
+
+function refreshSaveAll() {
+  const b = $("saveAllBtn");
+  b.classList.toggle("hidden", pending.size === 0);
+  b.textContent = `💾 Save all changes (${pending.size})`;
+}
+
+function setDirty(tr, dirty) {
+  tr.classList.toggle("dirty", dirty);
+  tr.querySelector("[data-act=save]").disabled = !dirty;
+  const cell = tr.querySelector("input[type=number]").parentElement;
+  cell.querySelector(".unsaved")?.remove();
+  if (dirty) cell.insertAdjacentHTML("beforeend", `<span class="unsaved">● not saved</span>`);
+  refreshSaveAll();
+}
+
+$("tbody").addEventListener("input", e => {
   const tr = e.target.closest("tr[data-file]");
   if (!tr) return;
-  const body = { file: tr.dataset.file };
+  const file = tr.dataset.file, r = rows.find(x => x.file === file);
+  const p = { ...(pending.get(file) || {}) };
   if (e.target.type === "number") {
+    p.marks = e.target.value;
     const v = parseFloat(e.target.value);
-    if (isNaN(v) || v < 0 || v > TOTAL) { e.target.classList.add("bad"); flash(`Marks must be 0–${TOTAL}`, true); return; }
-    e.target.classList.remove("bad");
-    body.marks = v;
+    e.target.classList.toggle("bad", isNaN(v) || v < 0 || v > TOTAL);
+    if (!isNaN(v)) e.target.style.setProperty("--c", bandOf(v).c);
   } else if (e.target.tagName === "TEXTAREA") {
-    body.comments = e.target.value;
+    p.comments = e.target.value;
   } else return;
-  const u = await saveRow(body);
-  if (u) updateRowEl(tr, u);
+  // Drop fields that are back to the saved value.
+  if (p.marks !== undefined && parseFloat(p.marks) === +r.marks) delete p.marks;
+  if (p.comments !== undefined && p.comments === r.comments) delete p.comments;
+  if (Object.keys(p).length) pending.set(file, p); else pending.delete(file);
+  setDirty(tr, pending.has(file));
 });
+
+$("tbody").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.type === "number") {
+    e.preventDefault();
+    saveTableRow(e.target.closest("tr[data-file]"));
+  }
+});
+
 $("tbody").addEventListener("click", e => {
   if (e.target.closest("[data-act=details]")) openDrawer(e.target.closest("tr").dataset.file);
+  if (e.target.closest("[data-act=save]")) saveTableRow(e.target.closest("tr[data-file]"));
+});
+
+async function savePending(file) {
+  const p = pending.get(file);
+  if (!p) return true;
+  const body = { file };
+  if (p.marks !== undefined) {
+    const v = parseFloat(p.marks);
+    if (isNaN(v) || v < 0 || v > TOTAL) { flash(`Marks must be 0–${TOTAL}`, true); return false; }
+    body.marks = v;
+  }
+  if (p.comments !== undefined) body.comments = p.comments;
+  const u = await saveRow(body);
+  if (!u) return false;
+  pending.delete(file);
+  const tr = [...document.querySelectorAll("#tbody tr[data-file]")].find(t => t.dataset.file === file);
+  if (tr) { updateRowEl(tr, u); setDirty(tr, false); }
+  refreshSaveAll();
+  return true;
+}
+
+async function saveTableRow(tr) {
+  if (tr) await savePending(tr.dataset.file);
+}
+
+async function saveAll() {
+  let ok = 0, bad = 0;
+  for (const file of [...pending.keys()]) (await savePending(file)) ? ok++ : bad++;
+  flash(bad ? `Saved ${ok}, ${bad} not saved (check marks are 0–${TOTAL})` : `Saved ${ok} change${ok === 1 ? "" : "s"} ✓`, bad > 0);
+  return bad === 0;
+}
+$("saveAllBtn").onclick = saveAll;
+
+window.addEventListener("beforeunload", e => {
+  if (pending.size) { e.preventDefault(); e.returnValue = ""; }
 });
 
 function updateRowEl(tr, r) {
@@ -820,8 +905,15 @@ document.querySelectorAll("th.sortable").forEach(th => th.onclick = () => {
   if (sortKey === th.dataset.sort) sortDir = -sortDir; else { sortKey = th.dataset.sort; sortDir = 1; }
   renderTable();
 });
-$("exportBtn").onclick = () => location.href = `/api/jobs/${jobId}/export.csv`;
-$("exportFullBtn").onclick = () => location.href = `/api/jobs/${jobId}/export.csv?full=1`;
+async function exportCsv(full) {
+  if (pending.size) {
+    if (!confirm(`You have ${pending.size} unsaved change(s). Save them before downloading?`)) return;
+    if (!(await saveAll())) return;
+  }
+  location.href = `/api/jobs/${jobId}/export.csv${full ? "?full=1" : ""}`;
+}
+$("exportBtn").onclick = () => exportCsv(false);
+$("exportFullBtn").onclick = () => exportCsv(true);
 
 /* ---------------- Drawer: code, output, compiler ---------------- */
 async function openDrawer(file) {
@@ -981,8 +1073,10 @@ async function saveFromDrawer(body) {
   if (!u) return;
   current = u;
   fillEditor();
+  pending.delete(u.file);
+  refreshSaveAll();
   const tr = [...document.querySelectorAll("#tbody tr[data-file]")].find(t => t.dataset.file === u.file);
-  if (tr) updateRowEl(tr, u);
+  if (tr) { updateRowEl(tr, u); setDirty(tr, false); }
 }
 $("dSave").onclick = () => {
   const v = parseFloat($("dMarks").value);
