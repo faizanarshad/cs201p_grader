@@ -24,7 +24,7 @@ Requirements: Windows, Python 3.8+ and Dev-C++ (its bundled TDM-GCC 4.9.2 compil
      You can edit the marks and comment there, and step through students with **Prev / Next**.
 
    Click any tile, band, chart bar, table row or problem to list just those students.
-4. Click **⬇ Download Excel (ID, Marks, Comments)** to get the final marks file (`.xlsx`). It has two sheets: **Marks** (ID, Marks, Comments) and **Marks-wise stats** (students at each mark, %, at-or-above counts, average, median, highest, lowest). **Full Excel** adds auto marks, edited flag, review reasons, compile errors and breakdown to the Marks sheet.
+4. Click **⬇ Download Excel (ID, Marks, Comments)** to get the final marks file (`.xlsx`). It has two sheets: **Marks** (ID, Marks, Comments) and **Marks-wise stats** (students at each mark, %, at-or-above counts, average, median, highest, lowest). **Full Excel** adds auto marks, edited flag, review reasons, compile errors, breakdown and the submitted file type (`.cpp`, *image (.png)*, *Dev-C++ project file (.dev)*, …) to the Marks sheet.
 
 Use the filter to work through *Needs review*, *Compile errors*, *Possible copy* and so on. Runs are saved under `grading_output/web/`. Pick an earlier run from **Saved runs**, and your edits are still there after a restart.
 
@@ -70,7 +70,10 @@ About 1800 submissions take a few minutes. They run in parallel; set the worker 
 
 ### How it grades
 
-- **Format:** `.cpp` is graded. A `.zip`/`.rar`/`.7z` is opened, and the `.cpp` inside it is graded. Anything else gets 0 with the comment *Invalid format*.
+- **Format:** `.cpp` is graded. A `.zip`/`.rar`/`.7z` is opened, and the `.cpp` inside it is graded. Anything else gets 0, and the comment says what was submitted:
+  - *Invalid format: submitted an image (.jpg) instead of a .cpp file.*
+  - Named types: Word document, PDF document, image (`.jpg`, `.png`, …), text file, HTML file, Dev-C++ project/layout file (`.dev`, `.layout`), Code::Blocks or Visual Studio project file, compiled program (`.exe`), object file, header file, C source file (`.c`), PowerPoint and Excel files. Any other type is named by its extension, e.g. *a .xyz file*.
+  - An archive with no `.cpp` lists what was inside: *Invalid format: submitted a ZIP archive (.zip) containing a Dev-C++ project file (.dev) and a Dev-C++ layout file (.layout) but no .cpp file. Only .cpp files are accepted.*
 - **Compiling:** first with Dev-C++'s default settings, then retried with `-std=gnu++11`; the attempt with fewer errors counts. Each error costs 2 marks. More than 7 errors gives 5 marks. All compile-error cases are flagged so you can confirm the code is relevant to the assignment.
 - **Running:** `getch()` and `system("pause")` calls are removed before compiling so programs don't wait for a key press. Each program gets 10 seconds to finish.
 - **Output:** the numbers in the program's output are checked against the expected values for the student's ID. Layout and spacing don't matter.
@@ -96,7 +99,7 @@ Flagged for review (no automatic deduction):
 python tests/run_tests.py
 ```
 
-This builds sample submissions from [solution/solution.cpp](solution/solution.cpp) and checks that each one gets the marks the rubric gives. The samples cover a correct answer, the generic ID, 1 compile error, many compile errors, a wrong format, `getch`/`pause`, a wrong discount rule, a `.zip` and a wrong status.
+This builds sample submissions from [solution/solution.cpp](solution/solution.cpp) and checks that each one gets the marks the rubric gives. The samples cover a correct answer, the generic ID, 1 compile error, many compile errors, wrong formats (`.pdf`, `.png`, `.dev`, a `.zip` of Dev-C++ project files with no `.cpp`), `getch`/`pause`, a wrong discount rule, a `.zip` and a wrong status.
 
 ## Contents
 
@@ -165,7 +168,7 @@ Use this example to check a submission: swap in the student's own ID digits and 
 | --- | --- | --- |
 | Generic ID (e.g. the example ID) used, or the student's own ID is missing or not used in the calculation | −2 marks (18/20 at most) | *Student own id is not mentioned / not used in computation.* |
 | Compile-time errors | −2 marks per error. If there are **more than 7** errors and the code is relevant, award **5** marks. | *Compile time errors.* |
-| Submitted as anything other than `.cpp` (`.doc`, `.pdf`, `.jpg`, …) | 0 marks | *Invalid format* |
+| Submitted as anything other than `.cpp` (`.doc`, `.pdf`, `.jpg`, …) | 0 marks | *Invalid format: submitted a PDF document (.pdf) instead of a .cpp file.* (names the actual file type) |
 | Zip/rar archive | Check whether it contains a `.cpp` file and mark that file as usual | — |
 
 The handout also gives zero credit for late, corrupt or copied submissions.

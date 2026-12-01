@@ -34,6 +34,9 @@ for v in ["qty", "rate", "original", "discount", "finalCharge"]:
 many = many.replace("int qty", "nt qty")
 CASES.append(("BC230422222.cpp", many, 5))
 CASES.append(("BC230433333.pdf", "not a cpp", 0))
+CASES.append(("BC230444444.png", "not a cpp", 0))
+CASES.append(("BC230455555.dev", "[Project]", 0))
+CASES.append(("BC230499999.zip", None, 0))                 # Dev-C++ project files only, no .cpp
 waits = with_id(SOLUTION, "BC230456789").replace("#include <string>", "#include <string>\n#include <conio.h>\n#include <cstdlib>") \
     .replace("return 0;", 'system("pause");\n    getch();\n    return 0;')
 CASES.append(("BC230456789.cpp", waits, 20))
@@ -46,6 +49,15 @@ CASES.append(("BC230488888.cpp", open(os.path.join(HERE, "wrong_assignment.cpp")
 CASES.append(("BC230477777.cpp", with_id(SOLUTION, "BC230477777")
               .replace('status = "HIGH SALES"', 'status = "LOW SALES"'), 18))
 
+# Exact comments expected for invalid-format submissions
+COMMENTS = {
+    "BC230433333.pdf": "Invalid format: submitted a PDF document (.pdf) instead of a .cpp file.",
+    "BC230444444.png": "Invalid format: submitted an image (.png) instead of a .cpp file.",
+    "BC230455555.dev": "Invalid format: submitted a Dev-C++ project file (.dev) instead of a .cpp file.",
+    "BC230499999.zip": "Invalid format: submitted a ZIP archive (.zip) containing a Dev-C++ project file (.dev) "
+                       "and a Dev-C++ layout file (.layout) but no .cpp file. Only .cpp files are accepted.",
+}
+
 
 def main():
     tmp = tempfile.mkdtemp()
@@ -53,7 +65,11 @@ def main():
     for name, content, _ in CASES:
         path = os.path.join(subs, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        if name.endswith(".zip"):
+        if name.endswith(".zip") and content is None:
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("project/Project1.dev", "[Project]")
+                z.writestr("project/Project1.layout", "[Editors]")
+        elif name.endswith(".zip"):
             with zipfile.ZipFile(path, "w") as z:
                 z.writestr("assignment/" + name.replace(".zip", ".cpp"), content)
         else:
@@ -68,6 +84,9 @@ def main():
         got = float(r["marks"])
         status = "PASS" if want is None or got == want else "FAIL"
         failed += status == "FAIL"
+        if name in COMMENTS and r["comments"] != COMMENTS[name]:
+            status = "FAIL"
+            failed += 1
         print(f"{status}  {name:40} got {got:5g}  want {want if want is not None else '-':>3}  | {r['comments']} | {r['review_reasons']}")
     shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(1 if failed else 0)

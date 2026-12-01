@@ -50,6 +50,64 @@ COMMENT_WRONG_FILE = "Wrong file submitted (not related to this assignment)."
 
 ARCHIVE_EXTS = {".zip", ".rar", ".7z"}
 
+
+FILE_KINDS = {
+    "Word document": [".doc", ".docx", ".rtf", ".odt"],
+    "PDF document": [".pdf"],
+    "image": [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".tif", ".tiff"],
+    "text file": [".txt"],
+    "HTML file": [".html", ".htm", ".mhtml"],
+    "Dev-C++ project file": [".dev"],
+    "Dev-C++ layout file": [".layout"],
+    "Code::Blocks project file": [".cbp"],
+    "Visual Studio project file": [".sln", ".vcxproj", ".filters", ".user"],
+    "compiled program": [".exe"],
+    "compiled object file": [".o", ".obj"],
+    "makefile": [".win", ".mak"],
+    "header file": [".h", ".hpp"],
+    "C source file": [".c"],
+    "other-language code file": [".py", ".java", ".js", ".cs"],
+    "PowerPoint file": [".ppt", ".pptx"],
+    "Excel file": [".xls", ".xlsx", ".csv"],
+}
+_KIND_OF = {e: k for k, exts in FILE_KINDS.items() for e in exts}
+
+
+def describe_ext(ext):
+    """'.png' -> 'image (.png)', '.dev' -> 'Dev-C++ project file (.dev)', '' -> 'file with no extension'."""
+    ext = (ext or "").lower()
+    if not ext:
+        return "file with no extension"
+    if ext in ARCHIVE_EXTS:
+        return f"{ext[1:].upper()} archive ({ext})"
+    if ext in _KIND_OF:
+        return f"{_KIND_OF[ext]} ({ext})"
+    return f"{ext} file"
+
+
+def _a(phrase):
+    return ("an " if phrase[0].lower() in "aeiouh" and not phrase.lower().startswith(("u", "eu", "hea", "hu")) else "a ") + phrase
+
+
+def format_comment(ext, inside=None):
+    """Invalid-format comment naming what the student actually submitted.
+    `inside` lists the file extensions found in an archive that had no .cpp."""
+    if ext in ARCHIVE_EXTS:
+        kinds = []
+        for e in inside or []:
+            d = describe_ext(e)
+            if d not in kinds:
+                kinds.append(d)
+        kinds = [_a(k) for k in kinds]
+        if len(kinds) > 1:
+            kinds = [", ".join(kinds[:-1]) + " and " + kinds[-1]]
+        if kinds:
+            return (f"{COMMENT_FORMAT}: submitted {_a(describe_ext(ext))} containing "
+                    f"{kinds[0]} but no .cpp file. Only .cpp files are accepted.")
+        return f"{COMMENT_FORMAT}: submitted {_a(describe_ext(ext))} with no .cpp file inside. Only .cpp files are accepted."
+    return f"{COMMENT_FORMAT}: submitted {_a(describe_ext(ext))} instead of a .cpp file."
+
+
 ID_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2})\s*-?\s*(\d{9})(?!\d)")
 BARE_ID_RE = re.compile(r"(?<!\d)(\d{9})(?!\d)")
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
@@ -360,6 +418,7 @@ def grade_one(path, rel, ctx):
     try:
         ext = os.path.splitext(path)[1].lower()
         src_path = None
+        inside = None
         if ext == ".cpp":
             src_path = path
         elif ext in ARCHIVE_EXTS:
@@ -369,6 +428,7 @@ def grade_one(path, rel, ctx):
                 reasons.append("could not extract archive")
             cpps = [os.path.join(d, f) for d, _, fs in os.walk(xdir) for f in fs
                     if f.lower().endswith(".cpp")]
+            inside = sorted({os.path.splitext(f)[1].lower() for _, _, fs in os.walk(xdir) for f in fs})
             if cpps:
                 cpps.sort(key=os.path.getsize, reverse=True)
                 src_path = cpps[0]
@@ -376,8 +436,8 @@ def grade_one(path, rel, ctx):
                 if len(cpps) > 1:
                     reasons.append(f"archive has {len(cpps)} .cpp files; graded the largest")
         if not src_path:
-            r["comments"] = COMMENT_FORMAT
-            r["breakdown"] = "Invalid format"
+            r["comments"] = format_comment(ext, inside)
+            r["breakdown"] = f"Invalid format: {describe_ext(ext)}"
             if ext in ARCHIVE_EXTS and "could not extract archive" in reasons:
                 r["needs_review"] = "YES"
             r["review_reasons"] = "; ".join(reasons)

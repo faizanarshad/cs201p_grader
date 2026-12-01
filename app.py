@@ -161,17 +161,23 @@ def num(v):
     return int(f) if f == int(f) else f
 
 
+def file_type(path):
+    """'.cpp', or a readable name such as 'image (.png)' or 'Dev-C++ project file (.dev)'."""
+    ext = os.path.splitext(path)[1].lower()
+    return ".cpp" if ext == ".cpp" else grader.describe_ext(ext)
+
+
 def build_workbook(rows, full):
     """Sheet 1: marks (ID, Marks, Comments, plus extra columns when full). Sheet 2: marks-wise stats."""
     if full:
         marks_sheet = {
             "name": "Marks",
             "header": ["ID", "Marks", "Comments", "Auto marks", "Edited", "Needs review",
-                       "Review reasons", "Compile errors", "Breakdown", "File"],
+                       "Review reasons", "Compile errors", "Breakdown", "File type", "File"],
             "rows": [[r["student_id"] or r["file"], num(r["marks"]), r["comments"], num(r["auto_marks"]),
                       "YES" if r.get("edited") else "", r["needs_review"], r["review_reasons"],
-                      num(r["compile_errors"]), r["breakdown"], r["file"]] for r in rows],
-            "widths": [16, 8, 60, 11, 8, 13, 50, 14, 60, 40],
+                      num(r["compile_errors"]), r["breakdown"], file_type(r["file"]), r["file"]] for r in rows],
+            "widths": [16, 8, 60, 11, 8, 13, 50, 14, 60, 28, 40],
             "wrap": [2, 6],
         }
     else:
