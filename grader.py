@@ -311,7 +311,14 @@ def find_status(text):
     return hits[-1].upper() if hits else None
 
 
-def score_output(text, cand_id, own_id):
+def names_in(src):
+    """Student names hard-coded in the source, e.g. string name = "Ali Khan";"""
+    found = re.findall(r'\w*name\w*\s*(?:\[\s*\d*\s*\])?\s*=\s*"([^"\n]{2,60})"', src, re.I)
+    found += re.findall(r'\w*name\w*\s*(?:\[\s*\d*\s*\])?\s*\(\s*"([^"\n]{2,60})"\s*\)', src, re.I)
+    return [n.strip() for n in found if re.search(r"[A-Za-z]{2,}", n)]
+
+
+def score_output(text, cand_id, own_id, names=()):
     exp = expected_for(cand_id)
     # Remove the ID itself so its digits are not counted as values.
     body = re.sub(r"\d{9}", " ", text)
@@ -332,7 +339,8 @@ def score_output(text, cand_id, own_id):
         s_info += 1
     else:
         issues.append("Student ID not displayed")
-    if re.search(r"name\s*[:=\-]?\s*[A-Za-z]{2,}", text, re.I):
+    low = text.lower()
+    if re.search(r"name\s*[:=\-]?\s*[A-Za-z]{2,}", text, re.I) or any(n.lower() in low for n in names):
         s_info += 1
     else:
         issues.append("Student name not displayed")
@@ -378,7 +386,7 @@ def score_output(text, cand_id, own_id):
     total = s_info + s_orders + s_t1 + s_t2 + s_status
     breakdown = (f"Info {s_info}/2; Orders {s_orders:g}/10; Totals(qty,orig) {s_t1:g}/3; "
                  f"Totals(disc,final) {s_t2:g}/3; Status {s_status}/2")
-    return total, breakdown, issues, exp
+    return total, breakdown, issues, exp, s_orders + s_t1 + s_t2
 
 
 # ----------------------------------------------------------------------------
@@ -513,12 +521,16 @@ def grade_one(path, rel, ctx):
 
         cands = list(dict.fromkeys(([own_id] if own_id else []) + ids_in(src) + ids_in(out)
                                    + sorted(GENERIC_IDS)))
+        names = names_in(src)
+        # The student's own ID is used unless another ID explains more of the
+        # computed values (orders and totals). Name, ID and status alone are not
+        # evidence: a status like HIGH SALES can match any ID by chance.
         best = None
         for c in cands:
-            res = score_output(out, c, own_id)
-            if best is None or res[0] > best[1][0]:
+            res = score_output(out, c, own_id, names)
+            if best is None or res[4] > best[1][4]:
                 best = (c, res)
-        cand, (score, breakdown, issues, exp) = best
+        cand, (score, breakdown, issues, exp, _) = best
         r["id_used"] = cand
 
         deductions = 0
