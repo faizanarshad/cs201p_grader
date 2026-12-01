@@ -366,8 +366,8 @@ button.view { background: color-mix(in srgb, var(--violet) 12%, var(--surface-1)
         <span class="saved" id="saved" aria-live="polite"></span>
         <span class="spacer"></span>
         <button class="saveall hidden" id="saveAllBtn">💾 Save all changes</button>
-        <button class="green" id="exportBtn">⬇ Download CSV (ID, Marks, Comments)</button>
-        <button id="exportFullBtn" title="Includes auto marks, review flags and breakdown">Full CSV</button>
+        <button class="green" id="exportBtn">⬇ Download Excel (ID, Marks, Comments)</button>
+        <button id="exportFullBtn" title="Includes auto marks, review flags and breakdown">Full Excel</button>
       </div>
       <div class="tablewrap">
         <table class="res">
@@ -910,7 +910,7 @@ async function exportCsv(full) {
     if (!confirm(`You have ${pending.size} unsaved change(s). Save them before downloading?`)) return;
     if (!(await saveAll())) return;
   }
-  location.href = `/api/jobs/${jobId}/export.csv${full ? "?full=1" : ""}`;
+  location.href = `/api/jobs/${jobId}/export.xlsx${full ? "?full=1" : ""}`;
 }
 $("exportBtn").onclick = () => exportCsv(false);
 $("exportFullBtn").onclick = () => exportCsv(true);

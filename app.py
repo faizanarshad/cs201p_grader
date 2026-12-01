@@ -8,8 +8,6 @@ marks, then export ID / Marks / Comments as CSV. Everything runs on this PC.
 Runs are saved under grading_output/web/, so edits survive a restart.
 """
 
-import csv
-import io
 import json
 import os
 import re
@@ -25,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import grader
+import xlsx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
@@ -152,6 +151,62 @@ def run_job(jid):
 
 
 # ----------------------------------------------------------------------------
+# Excel export
+# ----------------------------------------------------------------------------
+def num(v):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return v
+    return int(f) if f == int(f) else f
+
+
+def build_workbook(rows, full):
+    """Sheet 1: marks (ID, Marks, Comments, plus extra columns when full). Sheet 2: marks-wise stats."""
+    if full:
+        marks_sheet = {
+            "name": "Marks",
+            "header": ["ID", "Marks", "Comments", "Auto marks", "Edited", "Needs review",
+                       "Review reasons", "Compile errors", "Breakdown", "File"],
+            "rows": [[r["student_id"] or r["file"], num(r["marks"]), r["comments"], num(r["auto_marks"]),
+                      "YES" if r.get("edited") else "", r["needs_review"], r["review_reasons"],
+                      num(r["compile_errors"]), r["breakdown"], r["file"]] for r in rows],
+            "widths": [16, 8, 60, 11, 8, 13, 50, 14, 60, 40],
+            "wrap": [2, 6],
+        }
+    else:
+        marks_sheet = {
+            "name": "Marks",
+            "header": ["ID", "Marks", "Comments"],
+            "rows": [[r["student_id"] or r["file"], num(r["marks"]), r["comments"]] for r in rows],
+            "widths": [16, 8, 80],
+            "wrap": [2],
+        }
+
+    marks = [float(r["marks"]) for r in rows]
+    n = len(marks)
+    counts = {}
+    for m in marks:
+        counts[m] = counts.get(m, 0) + 1
+    stats_rows, cum = [], 0
+    for m in sorted(counts, reverse=True):
+        cum += counts[m]
+        stats_rows.append([num(m), counts[m], round(counts[m] / n * 100, 2), cum, round(cum / n * 100, 2)])
+    if n:
+        s = sorted(marks)
+        median = s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+        stats_rows += [[], ["Submissions", n], ["Average", round(sum(marks) / n, 2)],
+                       ["Median", num(median)], ["Highest", num(s[-1])], ["Lowest", num(s[0])]]
+    stats_sheet = {
+        "name": "Marks-wise stats",
+        "header": ["Marks", "Students", "% of students", "At or above (students)", "At or above (%)"],
+        "rows": stats_rows,
+        "widths": [14, 10, 14, 22, 16],
+    }
+    return xlsx.build_xlsx([marks_sheet, stats_sheet])
+
+
+# ----------------------------------------------------------------------------
 # HTTP
 # ----------------------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
@@ -217,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(200, {})
                     with open(path, encoding="utf-8") as f:
                         return self.send(200, f.read())
-                if parts[3] == "export.csv":
+                if parts[3] == "export.xlsx":
                     return self.export(jid, full=q.get("full", ["0"])[0] == "1")
             self.error(404, "Not found")
         except Exception as ex:
@@ -226,21 +281,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def export(self, jid, full):
         rows = load_rows(jid) or []
-        buf = io.StringIO()
-        w = csv.writer(buf)
-        if full:
-            w.writerow(["ID", "Marks", "Comments", "Auto marks", "Edited", "Needs review",
-                        "Review reasons", "Compile errors", "Breakdown", "File"])
-            for r in rows:
-                w.writerow([r["student_id"], r["marks"], r["comments"], r["auto_marks"],
-                            "YES" if r.get("edited") else "", r["needs_review"], r["review_reasons"],
-                            r["compile_errors"], r["breakdown"], r["file"]])
-        else:
-            w.writerow(["ID", "Marks", "Comments"])
-            for r in rows:
-                w.writerow([r["student_id"] or r["file"], r["marks"], r["comments"]])
-        name = f"cs201p_marks_{jid}{'_full' if full else ''}.csv"
-        self.send(200, "﻿" + buf.getvalue(), "text/csv; charset=utf-8",
+        name = f"cs201p_marks_{jid}{'_full' if full else ''}.xlsx"
+        self.send(200, build_workbook(rows, full),
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                   {"Content-Disposition": f'attachment; filename="{name}"'})
 
     # ----------------------------------------------------------------- POST

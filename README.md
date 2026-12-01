@@ -2,7 +2,7 @@
 
 Auto-grader for **CS201P – Introduction to Programming (Practical), Assignment No. 1, Fall 2026**.
 
-It compiles and runs every student `.cpp` file, compares the output with the correct values for that student's own VU ID, and applies the official marking scheme. You get a CSV of marks and comments, plus a list of submissions that need a human to look at them.
+It compiles and runs every student `.cpp` file, compares the output with the correct values for that student's own VU ID, and applies the official marking scheme. You get an Excel file of marks and comments, plus a list of submissions that need a human to look at them.
 
 ## Quick start (web page)
 
@@ -24,7 +24,7 @@ Requirements: Windows, Python 3.8+ and Dev-C++ (its bundled TDM-GCC 4.9.2 compil
      You can edit the marks and comment there, and step through students with **Prev / Next**.
 
    Click any tile, band, chart bar, table row or problem to list just those students.
-4. Click **Download CSV (ID, Marks, Comments)** to get the final marks file. **Full CSV** also includes auto marks, review flags and breakdowns.
+4. Click **⬇ Download Excel (ID, Marks, Comments)** to get the final marks file (`.xlsx`). It has two sheets: **Marks** (ID, Marks, Comments) and **Marks-wise stats** (students at each mark, %, at-or-above counts, average, median, highest, lowest). **Full Excel** adds auto marks, edited flag, review reasons, compile errors and breakdown to the Marks sheet.
 
 Use the filter to work through *Needs review*, *Compile errors*, *Possible copy* and so on. Runs are saved under `grading_output/web/`. Pick an earlier run from **Saved runs**, and your edits are still there after a restart.
 
@@ -39,7 +39,7 @@ Everything runs on your PC; nothing is uploaded to the internet.
    python grader.py submissions
    ```
 
-3. Open `grading_output/results.csv` in Excel.
+3. Open `grading_output/results.xlsx` in Excel (`results.csv` is also written).
 
 About 1800 submissions take a few minutes. They run in parallel; set the worker count with `-j`.
 
@@ -53,7 +53,7 @@ About 1800 submissions take a few minutes. They run in parallel; set the worker 
 
 ### Output
 
-`results.csv` has one row per submission:
+`results.xlsx` / `results.csv` have one row per submission:
 
 | Column | Meaning |
 | --- | --- |
@@ -104,7 +104,8 @@ This builds sample submissions from [solution/solution.cpp](solution/solution.cp
 | --- | --- |
 | [start_grader.bat](start_grader.bat) | Double-click to start the web page |
 | [app.py](app.py) | Local web server for the page |
-| [web/index.html](web/index.html) | The page: upload, stats, editable results, CSV export |
+| [web/index.html](web/index.html) | The page: upload, stats, editable results, Excel export |
+| [xlsx.py](xlsx.py) | Writes the Excel file (no extra packages needed) |
 | [grader.py](grader.py) | The auto-grader (also usable from the command line) |
 | [solution/solution.cpp](solution/solution.cpp) | Reference solution |
 | [tests/run_tests.py](tests/run_tests.py) | Self-test for the grader |

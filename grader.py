@@ -577,6 +577,18 @@ def grade_folder(root, out_dir, jobs=DEFAULT_JOBS, gpp=None, progress=None):
         w = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore")
         w.writeheader()
         w.writerows(results)
+    import xlsx
+    with open(os.path.join(out_dir, "results.xlsx"), "wb") as f:
+        f.write(xlsx.build_xlsx([{
+            "name": "Marks",
+            "header": ["ID", "Marks", "Comments", "Needs review", "Review reasons", "Compile errors",
+                       "ID used", "Breakdown", "File"],
+            "rows": [[r["student_id"] or r["file"], r["marks"], r["comments"], r["needs_review"],
+                      r["review_reasons"], r["compile_errors"], r["id_used"], r["breakdown"], r["file"]]
+                     for r in results],
+            "widths": [16, 8, 60, 13, 50, 14, 12, 60, 40],
+            "wrap": [2, 4],
+        }]))
     # Per-submission details (source code, compiler output, program output, expected values)
     details_dir = os.path.join(out_dir, "details")
     os.makedirs(details_dir, exist_ok=True)
